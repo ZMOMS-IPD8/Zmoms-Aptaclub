@@ -48,7 +48,7 @@ function getOrderDate(): string {
   const minutesOfDay = vietnamTime.getHours() * 60 + vietnamTime.getMinutes();
 
   const adjustedTime =
-    minutesOfDay >= 17 * 60 + 30
+    minutesOfDay >= 17 * 60
       ? now.getTime() + 7 * 60 * 60 * 1000
       : now.getTime();
 
