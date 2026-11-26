@@ -15,7 +15,7 @@ type ApiResponse<T> = {
   };
 };
 
-const ADDRESS_API = "https://tinhthanhpho.com/api/v1";
+const ADDRESS_API = "/api/address";
 const PAGE_LIMIT = 100;
 
 export function getUnitLabel(unit: AdministrativeUnit): string {
