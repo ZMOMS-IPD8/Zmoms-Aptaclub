@@ -134,15 +134,17 @@ export default function RegistrationForm() {
 
             <div>
               <label className="mb-1.5 block text-[14px] font-medium leading-5 text-[#222222]">
-                Mã giới thiệu
+                Mã giới thiệu{" "}
+                <span className="font-medium text-[#EC068D]">*</span>
               </label>
 
               <input
                 type="text"
                 value={referralCode}
                 onChange={(e) => setReferralCode(e.target.value)}
-                placeholder="Nhập mã giới thiệu nếu có"
+                placeholder="Nhập mã giới thiệu"
                 autoCapitalize="characters"
+                required
                 className="h-12 w-full rounded-xl border border-[#D9DCE3] bg-white px-4 font-sans text-[15px] uppercase text-[#222222] outline-none transition placeholder:text-[#999999] focus:border-[#EC068D] focus:ring-2 focus:ring-[#EC068D]/10 sm:h-14 sm:text-[16px]"
               />
             </div>
