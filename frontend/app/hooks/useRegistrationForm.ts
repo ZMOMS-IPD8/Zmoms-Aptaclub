@@ -154,10 +154,11 @@ export function useRegistrationForm() {
     const cleanReferralCode = referralCode.trim().toUpperCase();
     const cleanEventCode = eventCode.trim().toUpperCase();
 
-    if (
-      cleanReferralCode &&
-      !isValidRegistrationReferralCode(cleanReferralCode)
-    ) {
+    if (!cleanReferralCode) {
+      return "Vui lòng nhập mã giới thiệu.";
+    }
+
+    if (!isValidRegistrationReferralCode(cleanReferralCode)) {
       return "Mã giới thiệu không hợp lệ.";
     }
 
