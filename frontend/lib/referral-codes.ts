@@ -20,6 +20,7 @@ export const REGISTRATION_REFERRAL_MAPPING: Record<string, string[]> = {
   "Z-NHS03": ["SD"],
   "Z-NHS04": ["SD"],
   "Z-MBN": ["S-MBN"],
+  "Z-VTHP": ["B-VTHP"],
 };
 
 export const PURCHASE_REFERRAL_CODES: string[] = ["ABC123456"];
