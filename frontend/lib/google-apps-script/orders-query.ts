@@ -72,6 +72,7 @@ type RegisteredOrdersParams = {
   startDate?: string;
   endDate?: string;
   fulfillmentStatus?: string;
+  searchPhone?: string;
 };
 
 function normalizeText(value: unknown): string {
@@ -371,6 +372,9 @@ export async function getRegisteredOrdersFromAppsScript(
   const endDate = normalizeText(params.endDate);
   const fulfillmentStatus = normalizeText(params.fulfillmentStatus);
 
+  // Chuẩn hóa SĐT tìm kiếm, chỉ giữ lại chữ số
+  const searchPhone = normalizeText(params.searchPhone).replace(/\D/g, "");
+
   const page = Math.max(1, Math.floor(Number(params.page) || 1));
 
   const pageSize = Math.min(
@@ -400,6 +404,7 @@ export async function getRegisteredOrdersFromAppsScript(
     startDate,
     endDate,
     fulfillmentStatus,
+    searchPhone,
   });
 
   const payload = result as Record<string, unknown>;

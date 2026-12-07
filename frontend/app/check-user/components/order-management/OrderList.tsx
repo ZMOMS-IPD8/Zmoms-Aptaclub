@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRegisteredOrders } from "../../hooks/use-registered-orders";
 
 type Props = {
@@ -101,6 +101,21 @@ function SummaryCard({
 export default function OrderList({ startDate, endDate }: Props) {
   const [fulfillmentStatus, setFulfillmentStatus] = useState("");
 
+  // Từ khóa SĐT người dùng nhập
+  const [searchPhone, setSearchPhone] = useState("");
+
+  // Từ khóa đã debounce để gửi lên API
+  const [debouncedSearchPhone, setDebouncedSearchPhone] = useState("");
+
+  // Chờ 400ms sau khi người dùng ngừng nhập mới tìm kiếm
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchPhone(searchPhone);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [searchPhone]);
+
   const {
     orders,
     pagination,
@@ -114,11 +129,78 @@ export default function OrderList({ startDate, endDate }: Props) {
     setPage,
     setPageSize,
     refresh,
-  } = useRegisteredOrders(startDate, endDate, fulfillmentStatus);
+  } = useRegisteredOrders(
+    startDate,
+    endDate,
+    fulfillmentStatus,
+    debouncedSearchPhone,
+  );
+
+  // LOG: Theo dõi điều kiện tìm kiếm
+  useEffect(() => {
+    console.info("[OrderList] Điều kiện tìm kiếm:", {
+      startDate: startDate || "Tất cả",
+      endDate: endDate || "Tất cả",
+      fulfillmentStatus: fulfillmentStatus || "Tất cả",
+      searchPhone: debouncedSearchPhone ? "Đang tìm kiếm" : "Không tìm kiếm",
+      searchPhoneDigitCount: debouncedSearchPhone.replace(/\D/g, "").length,
+    });
+  }, [startDate, endDate, fulfillmentStatus, debouncedSearchPhone]);
+
+  // LOG: Theo dõi kết quả và lỗi tải dữ liệu
+  useEffect(() => {
+    if (loading) {
+      console.info("[OrderList] Đang tải danh sách đơn hàng...");
+    }
+
+    if (error) {
+      console.error("[OrderList] LỖI TẢI ĐƠN HÀNG:", error);
+    }
+
+    if (!loading && !error) {
+      console.info("[OrderList] Kết quả tải đơn hàng:", {
+        totalOrders: pagination.total,
+        receivedOrders: orders.length,
+        currentPage: pagination.page,
+        totalPages: pagination.totalPages,
+      });
+
+      if (orders.length === 0) {
+        console.warn("[OrderList] Không tìm thấy đơn hàng phù hợp.");
+      }
+    }
+
+    if (statusesError) {
+      console.error("[OrderList] LỖI TẢI TÌNH TRẠNG:", statusesError);
+    }
+  }, [
+    loading,
+    error,
+    orders.length,
+    pagination.total,
+    pagination.page,
+    pagination.totalPages,
+    statusesError,
+  ]);
 
   function handleStatusChange(value: string) {
     setFulfillmentStatus(value);
     setPage(1);
+  }
+
+  function handleSearchPhoneChange(value: string) {
+    setSearchPhone(value);
+  }
+
+  function handleClearSearch() {
+    setSearchPhone("");
+    setDebouncedSearchPhone("");
+    setPage(1);
+  }
+
+  function handleRefresh() {
+    console.info("[OrderList] Người dùng yêu cầu làm mới dữ liệu");
+    refresh();
   }
 
   const periodLabel =
@@ -129,6 +211,8 @@ export default function OrderList({ startDate, endDate }: Props) {
   const dashboardLoadingState = dashboardLoading && !dashboard;
 
   const periodStats = dashboard?.period;
+
+  const hasSearchPhone = searchPhone.trim().length > 0;
 
   return (
     <div className="space-y-6">
@@ -206,13 +290,14 @@ export default function OrderList({ startDate, endDate }: Props) {
 
             <p className="mt-1 text-xs text-gray-400">
               {fulfillmentStatus ? `Tình trạng: ${fulfillmentStatus} · ` : ""}
+              {hasSearchPhone ? `SĐT: ${searchPhone} · ` : ""}
               Tổng cộng {formatNumber(pagination.total)} đơn phù hợp
             </p>
           </div>
 
           <button
             type="button"
-            onClick={refresh}
+            onClick={handleRefresh}
             disabled={loading || statusesLoading}
             className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#D8E1EB] px-4 text-sm font-semibold text-[#12335B] transition hover:border-[#18A8DC] hover:bg-[#F3FBFE] disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -238,35 +323,102 @@ export default function OrderList({ startDate, endDate }: Props) {
           </button>
         </div>
 
-        <div className="flex flex-col gap-2 border-b border-[#E8EDF3] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
-          <label
-            htmlFor="order-fulfillment-status"
-            className="text-sm font-medium text-gray-600"
-          >
-            Lọc tình trạng:
-          </label>
+        {/* Bộ lọc và tìm kiếm */}
+        <div className="flex flex-col gap-4 border-b border-[#E8EDF3] px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label
+              htmlFor="order-fulfillment-status"
+              className="shrink-0 text-sm font-medium text-gray-600"
+            >
+              Lọc tình trạng:
+            </label>
 
-          <select
-            id="order-fulfillment-status"
-            value={fulfillmentStatus}
-            onChange={(event) => handleStatusChange(event.target.value)}
-            disabled={loading || statusesLoading}
-            className="min-h-10 w-full rounded-xl border border-[#D8E1EB] bg-white px-3 py-2 text-sm text-[#12335B] outline-none focus:border-[#18A8DC] focus:ring-4 focus:ring-[#18A8DC]/10 disabled:opacity-50 sm:w-64"
-          >
-            <option value="">Tất cả tình trạng</option>
+            <select
+              id="order-fulfillment-status"
+              value={fulfillmentStatus}
+              onChange={(event) => handleStatusChange(event.target.value)}
+              disabled={statusesLoading}
+              className="min-h-10 w-full rounded-xl border border-[#D8E1EB] bg-white px-3 py-2 text-sm text-[#12335B] outline-none focus:border-[#18A8DC] focus:ring-4 focus:ring-[#18A8DC]/10 disabled:opacity-50 sm:w-64"
+            >
+              <option value="">Tất cả tình trạng</option>
 
-            {fulfillmentStatuses.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
+              {fulfillmentStatuses.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
 
-          {statusesLoading && (
-            <span className="text-xs text-gray-400">
-              Đang tải tình trạng...
-            </span>
-          )}
+            {statusesLoading && (
+              <span className="text-xs text-gray-400">
+                Đang tải tình trạng...
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label
+              htmlFor="order-search-phone"
+              className="shrink-0 text-sm font-medium text-gray-600"
+            >
+              Tìm theo SĐT:
+            </label>
+
+            <div className="relative w-full sm:max-w-md">
+              <svg
+                viewBox="0 0 24 24"
+                className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+
+              <input
+                id="order-search-phone"
+                type="search"
+                inputMode="numeric"
+                autoComplete="off"
+                value={searchPhone}
+                onChange={(event) =>
+                  handleSearchPhoneChange(event.target.value)
+                }
+                placeholder="Nhập SĐT hoặc 4 số cuối..."
+                aria-label="Tìm đơn hàng theo số điện thoại đăng ký"
+                className="h-11 w-full rounded-xl border border-[#D8E1EB] bg-white py-2 pl-10 pr-10 text-sm text-[#12335B] outline-none transition placeholder:text-gray-400 focus:border-[#18A8DC] focus:ring-4 focus:ring-[#18A8DC]/10"
+              />
+
+              {searchPhone && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Xóa nội dung tìm kiếm"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m18 6-12 12M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            <p className="text-xs text-gray-400">
+              Tìm theo toàn bộ hoặc một phần số điện thoại.
+            </p>
+          </div>
         </div>
 
         {statusesError && (

@@ -211,6 +211,7 @@ export function useRegisteredOrders(
   startDate = "",
   endDate = "",
   fulfillmentStatus = "",
+  searchPhone = "",
 ) {
   const [orders, setOrders] = useState<RegisteredOrder[]>([]);
 
@@ -234,34 +235,43 @@ export function useRegisteredOrders(
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPageState] = useState(1);
 
+  const normalizedStatus = fulfillmentStatus.trim();
+
+  // Chuẩn hóa SĐT, chỉ giữ lại chữ số
+  const normalizedSearchPhone = searchPhone.replace(/\D/g, "");
+
   const previousFilters = useRef({
     startDate,
     endDate,
-    fulfillmentStatus: fulfillmentStatus.trim(),
+    fulfillmentStatus: normalizedStatus,
+    searchPhone: normalizedSearchPhone,
   });
 
-  const normalizedStatus = fulfillmentStatus.trim();
   const pageSize = pagination.pageSize;
 
+  // Reset về trang 1 khi bộ lọc thay đổi
   useEffect(() => {
     const previous = previousFilters.current;
 
     const filtersChanged =
       previous.startDate !== startDate ||
       previous.endDate !== endDate ||
-      previous.fulfillmentStatus !== normalizedStatus;
+      previous.fulfillmentStatus !== normalizedStatus ||
+      previous.searchPhone !== normalizedSearchPhone;
 
     previousFilters.current = {
       startDate,
       endDate,
       fulfillmentStatus: normalizedStatus,
+      searchPhone: normalizedSearchPhone,
     };
 
     if (filtersChanged) {
       setPageState(1);
     }
-  }, [startDate, endDate, normalizedStatus]);
+  }, [startDate, endDate, normalizedStatus, normalizedSearchPhone]);
 
+  // Lấy danh sách tình trạng đơn hàng
   useEffect(() => {
     const controller = new AbortController();
 
@@ -317,6 +327,7 @@ export function useRegisteredOrders(
     return () => controller.abort();
   }, [reloadKey]);
 
+  // Lấy danh sách đơn hàng
   useEffect(() => {
     const controller = new AbortController();
 
@@ -356,6 +367,11 @@ export function useRegisteredOrders(
 
         if (normalizedStatus) {
           params.set("fulfillmentStatus", normalizedStatus);
+        }
+
+        // Thêm từ khóa tìm kiếm SĐT
+        if (normalizedSearchPhone) {
+          params.set("searchPhone", normalizedSearchPhone);
         }
 
         const { response, result } = await fetchJson(
@@ -441,7 +457,15 @@ export function useRegisteredOrders(
     void loadOrders();
 
     return () => controller.abort();
-  }, [startDate, endDate, normalizedStatus, page, pageSize, reloadKey]);
+  }, [
+    startDate,
+    endDate,
+    normalizedStatus,
+    normalizedSearchPhone,
+    page,
+    pageSize,
+    reloadKey,
+  ]);
 
   const setPage = useCallback(
     (nextPage: number) => {

@@ -221,11 +221,23 @@ export async function GET(request: NextRequest) {
     const fulfillmentStatus =
       searchParams.get("fulfillmentStatus")?.trim() ?? "";
 
+    // Nhận và chuẩn hóa SĐT tìm kiếm
+    const rawSearchPhone = searchParams.get("searchPhone")?.trim() ?? "";
+    const searchPhone = rawSearchPhone.replace(/\D/g, "");
+
     if (fulfillmentStatus.length > 100) {
       return errorResponse(
         400,
         "INVALID_FULFILLMENT_STATUS",
         "Giá trị tình trạng không hợp lệ.",
+      );
+    }
+
+    if (rawSearchPhone.length > 100 || searchPhone.length > 20) {
+      return errorResponse(
+        400,
+        "INVALID_SEARCH_PHONE",
+        "Từ khóa tìm kiếm SĐT không hợp lệ.",
       );
     }
 
@@ -256,6 +268,7 @@ export async function GET(request: NextRequest) {
         startDate,
         endDate,
         fulfillmentStatus,
+        searchPhone,
       });
 
       return noStoreJson({
